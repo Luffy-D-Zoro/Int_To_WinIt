@@ -88,7 +88,7 @@ It does not yet include OCR for scanned PDFs, authentication, persistent case st
 
 > **Demo placeholder:** add the deployed application URL, a short walkthrough video/GIF, and current workflow screenshots here before judging.
 
-Suggested screenshots: upload screen, AI extraction, procedural findings, and registry decision.
+
 
 ## Run locally
 
