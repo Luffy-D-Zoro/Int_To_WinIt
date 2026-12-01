@@ -48,9 +48,9 @@ router.post("/analyze", (request, response, next) => {
 
     const files = [mainPetition, ...supportingDocuments];
     const form = {
-      petitionerName: request.body.petitionerName?.trim() || "",
-      description: request.body.description?.trim() || "",
-      court: request.body.court?.trim() || "",
+      petitionerName: typeof request.body?.petitionerName === "string" ? request.body.petitionerName.trim() : "",
+      description: typeof request.body?.description === "string" ? request.body.description.trim() : "",
+      court: typeof request.body?.court === "string" ? request.body.court.trim() : "",
     };
 
     try {

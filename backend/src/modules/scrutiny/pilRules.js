@@ -7,35 +7,81 @@ const result = (id, title, status, message, source = null) => ({
 });
 
 function normalizeReference(value) {
-  return value.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function buildReferencePatterns(reference) {
+  const normalized = normalizeReference(reference);
+  if (!normalized) return [];
+
+  const identifier = normalized.replace(/^annexure/, "").replace(/^annex/, "");
+  const formatChunked = (token) =>
+    token
+      .replace(/([a-z])([0-9])/g, "$1[\\s._-]*$2")
+      .replace(/([0-9])([a-z])/g, "$1[\\s._-]*$2");
+
+  const patterns = [];
+  if (normalized.startsWith("annex")) {
+    patterns.push(
+      new RegExp(`(?:^|[^a-z0-9])annex(?:ure)?[\\s._-]*${formatChunked(identifier)}(?:$|[^a-z0-9])`, "i"),
+    );
+  } else {
+    patterns.push(
+      new RegExp(`(?:^|[^a-z0-9])${formatChunked(normalized)}(?:$|[^a-z0-9])`, "i"),
+    );
+  }
+
+  if (identifier.length >= 2 && identifier !== normalized) {
+    patterns.push(
+      new RegExp(`(?:^|[^a-z0-9])${formatChunked(identifier)}(?:$|[^a-z0-9])`, "i"),
+    );
+  }
+
+  return patterns;
+}
+
+function deduplicateReferences(references) {
+  const seen = new Set();
+  const unique = [];
+
+  for (const reference of references || []) {
+    const trimmed = String(reference || "").trim();
+    const key = normalizeReference(trimmed);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    unique.push(trimmed);
+  }
+
+  return unique;
 }
 
 function findMissingAnnexures(references, documents) {
-  const documentEvidence = documents
-    .slice(1)
-    .map((document) => `${document.filename} ${document.text.slice(0, 4000)}`)
-    .join(" ")
-    .toLowerCase();
+  const supportingDocuments = documents.slice(1);
+  if (!supportingDocuments.length) {
+    return [...references];
+  }
+
+  const documentEvidence = supportingDocuments
+    .map((document) => `${document.filename || ""} ${(document.text || "").slice(0, 8000)}`)
+    .join("\n");
 
   return references.filter((reference) => {
-    const normalized = normalizeReference(reference);
-    const candidates = [normalized, normalized.replace(/^annexure/, ""), normalized.replace(/^annex/, "")]
-      .filter((candidate) => candidate.length >= 2);
-
-    return !candidates.some((candidate) => normalizeReference(documentEvidence).includes(candidate));
+    const patterns = buildReferencePatterns(reference);
+    if (!patterns.length) return false;
+    return !patterns.some((pattern) => pattern.test(documentEvidence));
   });
 }
 
 function describesMissingAnnexure(inconsistency, missingAnnexures) {
-  const inconsistencyText = normalizeReference(`${inconsistency.type} ${inconsistency.description}`);
+  const rawText = `${inconsistency.type || ""} ${inconsistency.description || ""}`;
+  if (!/\bannex(?:ure)?\b/i.test(rawText)) {
+    return false;
+  }
 
-  return inconsistencyText.includes("annexure")
-    && missingAnnexures.some((reference) => {
-      const normalized = normalizeReference(reference);
-      const identifier = normalized.replace(/^annexure/, "").replace(/^annex/, "");
-
-      return identifier.length >= 2 && inconsistencyText.includes(identifier);
-    });
+  return missingAnnexures.some((reference) => {
+    const patterns = buildReferencePatterns(reference);
+    return patterns.some((pattern) => pattern.test(rawText));
+  });
 }
 
 export function scrutinizePil({ extraction, documents, hasMainPetition }) {
@@ -89,8 +135,11 @@ export function scrutinizePil({ extraction, documents, hasMainPetition }) {
       : result("affidavit", "Supporting affidavit", "warning", "A supporting affidavit was not clearly detected.", "Uploaded documents"),
   );
 
-  const missingAnnexures = findMissingAnnexures(extraction.annexuresReferenced, documents);
-  if (!extraction.annexuresReferenced.length) {
+  const referencedAnnexures = deduplicateReferences(extraction.annexuresReferenced);
+  const missingAnnexures = findMissingAnnexures(referencedAnnexures, documents);
+  const matchedAnnexures = referencedAnnexures.filter((ref) => !missingAnnexures.includes(ref));
+
+  if (!referencedAnnexures.length) {
     checks.push(result("annexures", "Referenced annexures", "warning", "No annexure references were detected.", "AI extraction"));
   } else if (missingAnnexures.length) {
     checks.push(
@@ -135,6 +184,11 @@ export function scrutinizePil({ extraction, documents, hasMainPetition }) {
     overallStatus: counts.defect ? "needs_correction" : "ready_for_registry_review",
     checks,
     counts,
+    annexureSummary: {
+      referenced: referencedAnnexures,
+      matched: matchedAnnexures,
+      missing: missingAnnexures,
+    },
     disclaimer: "Automated scrutiny supports procedural review only and is not a determination of legal validity or merits.",
   };
 }
