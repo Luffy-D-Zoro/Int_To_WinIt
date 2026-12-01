@@ -3,4 +3,5 @@ dist/
 .env
 .env.*
 !.env.example
-npm-debug.log*screenshots/
+npm-debug.log*
+screenshots/

@@ -1,6 +1,10 @@
 import { PDFParse } from "pdf-parse";
 
 export async function extractPdf(file) {
+  if (!file?.buffer?.length) {
+    throw new Error(`Could not extract text from ${file?.originalname || "uploaded PDF"}: The file is empty.`);
+  }
+
   const parser = new PDFParse({ data: file.buffer });
 
   try {
