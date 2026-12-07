@@ -7,6 +7,8 @@ import { ScrutinyScreen } from "./components/ScrutinyScreen.jsx";
 import { StepIndicator } from "./components/StepIndicator.jsx";
 import { COURTS, validateFiles } from "./utils/filingHelpers.js";
 
+const API_BASE_URL = (import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/+$/, "");
+
 const INITIAL_FORM = {
   petitionerName: "",
   description: "",
@@ -28,7 +30,7 @@ function App() {
   const [returned, setReturned] = useState(false);
 
   useEffect(() => {
-    fetch("/api/health")
+    fetch(`${API_BASE_URL}/api/health`)
       .then((response) => {
         if (!response.ok) throw new Error();
         return response.json();
@@ -57,7 +59,7 @@ function App() {
     Object.entries(form).forEach(([key, value]) => body.append(key, value));
 
     try {
-      const response = await fetch("/api/pil/analyze", { method: "POST", body });
+      const response = await fetch(`${API_BASE_URL}/api/pil/analyze`, { method: "POST", body });
       const payload = await response.json().catch(() => null);
       if (!response.ok) {
         throw new Error(
