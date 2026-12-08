@@ -64,6 +64,10 @@ app.use((error, _request, response, _next) => {
   });
 });
 
-app.listen(port, "0.0.0.0", () => {
-  console.log(`Backend API listening on port ${port}`);
-});
+if (!process.env.VERCEL) {
+  app.listen(port, "0.0.0.0", () => {
+    console.log(`Backend API listening on port ${port}`);
+  });
+}
+
+export default app;
