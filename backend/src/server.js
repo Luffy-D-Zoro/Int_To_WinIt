@@ -24,6 +24,10 @@ app.use((request, response, next) => {
 });
 app.use(express.json());
 
+app.get("/", (_request, response) => {
+  response.json({ service: "NYAI Backend", status: "ok" });
+});
+
 app.get("/health", (_request, response) => {
   response.json({ status: "ok" });
 });
