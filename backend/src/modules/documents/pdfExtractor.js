@@ -1,11 +1,15 @@
-import { PDFParse } from "pdf-parse";
+import { extractText, getDocumentProxy } from "unpdf";
 
 export async function extractPdf(file) {
-  const parser = new PDFParse({ data: file.buffer });
+  if (!file?.buffer?.length) {
+    throw new Error(`Could not extract text from ${file?.originalname || "uploaded PDF"}: The file is empty.`);
+  }
 
+  let pdf;
   try {
-    const result = await parser.getText();
-    const text = result.text?.trim();
+    pdf = await getDocumentProxy(new Uint8Array(file.buffer));
+    const { totalPages, text: extractedText } = await extractText(pdf, { mergePages: true });
+    const text = extractedText?.trim();
 
     if (!text) {
       throw new Error("No readable text was found. The PDF may be scanned or image-only.");
@@ -14,13 +18,13 @@ export async function extractPdf(file) {
     return {
       filename: file.originalname,
       text,
-      pageCount: result.total || result.pages?.length || null,
+      pageCount: totalPages || pdf.numPages || null,
       size: file.size,
     };
   } catch (error) {
     throw new Error(`Could not extract text from ${file.originalname}: ${error.message}`);
   } finally {
-    await parser.destroy().catch(() => {});
+    await pdf?.destroy?.().catch(() => {});
   }
 }
 
